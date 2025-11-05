@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Doctor's Copilot — Voice → SOAP</title>
+  <style>
+    body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;margin:24px;color:#0f172a}
+    .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
+    .btn{padding:10px 14px;border-radius:8px;border:1px solid #e2e8f0;background:#0ea5e9;color:#fff;font-weight:600;cursor:pointer}
+    .btn.secondary{background:#e2e8f0;color:#0f172a}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    input,select{padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px}
+    .badge{padding:4px 8px;border-radius:999px;background:#e2e8f0}
+    #bar{height:6px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin-top:8px;max-width:560px}
+    #bar > div{height:100%;width:0;background:#22c55e;transition:width .2s}
+    pre{background:#0b1220;color:#e2e8f0;padding:16px;border-radius:12px;overflow:auto}
+    .label{font-weight:600;margin-right:4px}
+  </style>
+</head>
+<body>
+  <h1>Doctor's Copilot — Voice → SOAP</h1>
+
+  <div class="row">
+    <span class="label">API base:</span>
+    <input id="apiBase" value="http://127.0.0.1:8000" style="min-width:280px" />
+    <span id="status" class="badge">idle</span>
+  </div>
+
+  <div class="row">
+    <span class="label">Specialty:</span>
+    <select id="specialty">
+      <option>general practice</option>
+      <option>family medicine</option>
+      <option>pediatrics</option>
+      <option>internal medicine</option>
+      <option>emergency medicine</option>
+    </select>
+
+    <span class="label">SOAP language:</span>
+    <select id="language">
+      <option value="en" selected>en</option>
+      <option value="es">es</option>
+      <option value="fr">fr</option>
+    </select>
+
+    <span class="label">Speech language (STT):</span>
+    <select id="sttLang">
+      <option value="auto" selected>auto</option>
+      <option value="en">en</option>
+      <option value="es">es</option>
+      <option value="fr">fr</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <button id="startBtn" class="btn">🎙️ Start recording</button>
+    <button id="stopBtn" class="btn secondary" disabled>⏹️ Stop & send</button>
+    <button id="saveBtn" class="btn secondary" disabled>💾 Save to EHR</button>
+    <span id="timer" class="badge">00:00</span>
+  </div>
+
+  <div id="bar"><div></div></div>
+
+  <h3>Response</h3>
+  <pre id="resp">{}</pre>
+
+  <script>
+    // ---------- Helpers ----------
+    const $ = (id) => document.getElementById(id);
+    const statusEl = $('status');
+    const respEl   = $('resp');
+    const barFill  = $('bar').firstElementChild;
+    const timerEl  = $('timer');
+
+    function setStatus(text) { statusEl.textContent = text; }
+    function setProgress(f01) { barFill.style.width = `${Math.max(0, Math.min(1, f01))*100}%`; }
+    function fmt(s){ try{return JSON.stringify(s,null,2)}catch{return String(s)} }
+
+    // Pick a supported mimeType for MediaRecorder
+    function pickSupportedMime() {
+      const candidates = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/ogg',
+        'audio/mp4;codecs=mp4a.40.2',
+        'audio/mp4'
+      ];
+      if (!window.MediaRecorder) return '';
+      for (const t of candidates) {
+        try { if (MediaRecorder.isTypeSupported(t)) return t; } catch {}
+      }
+      return ''; // let browser choose default
+    }
+    function guessExt(mime) {
+      if (!mime) return 'webm';
+      if (mime.includes('webm')) return 'webm';
+      if (mime.includes('ogg'))  return 'ogg';
+      if (mime.includes('mp4'))  return 'mp4';
+      return 'webm';
+    }
+
+    // ---------- Recording state ----------
+    let mediaRecorder = null;
+    let chunks = [];
+    let tick = 0, tHandle = null;
+
+    function startTimer() {
+      tick = 0;
+      timerEl.textContent = '00:00';
+      clearInterval(tHandle);
+      tHandle = setInterval(() => {
+        tick++;
+        const m = String(Math.floor(tick / 60)).padStart(2,'0');
+        const s = String(tick % 60).padStart(2,'0');
+        timerEl.textContent = `${m}:${s}`;
+        setProgress(Math.min(1, tick/60)); // simple 60s bar
+      }, 1000);
+    }
+    function stopTimer() {
+      clearInterval(tHandle);
+      tHandle = null;
+    }
+
+    // ---------- UI Elements ----------
+    const startBtn = $('startBtn');
+    const stopBtn  = $('stopBtn');
+    const saveBtn  = $('saveBtn');
+
+    startBtn.onclick = async () => {
+      try {
+        setStatus('requesting mic…');
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        const mime = pickSupportedMime();
+        // Create with or without mime (some browsers throw if unsupported)
+        mediaRecorder = mime ? new MediaRecorder(stream, { mimeType: mime })
+                             : new MediaRecorder(stream);
+
+        chunks = [];
+        mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+        mediaRecorder.onstart = () => {
+          setStatus('recording');
+          startBtn.disabled = true; stopBtn.disabled = false;
+          saveBtn.disabled = true;
+          startTimer(); setProgress(0);
+        };
+        mediaRecorder.onstop = () => {
+          setStatus('processing…');
+          stopTimer(); setProgress(1);
+        };
+        mediaRecorder.start(100); // gather small chunks
+      } catch (e) {
+        setStatus('error');
+        respEl.textContent = fmt({ error: String(e) });
+      }
+    };
+
+    stopBtn.onclick = async () => {
+      try {
+        if (!mediaRecorder) return;
+        const stopped = new Promise(res => { mediaRecorder.onstop = () => { setStatus('processing…'); stopTimer(); setProgress(1); res(); }; });
+        mediaRecorder.stop();
+        await stopped;
+
+        const usedMime = mediaRecorder.mimeType || '';
+        const ext = guessExt(usedMime);
+        const blob = new Blob(chunks, { type: usedMime || 'audio/webm' });
+
+        // Build form-data
+        const fd = new FormData();
+        fd.append('audio', blob, `recording.${ext}`);
+        fd.append('specialty', $('specialty').value);
+        fd.append('language', $('language').value);
+        fd.append('stt_lang',  $('sttLang').value);
+
+        const base = $('apiBase').value.replace(/\/+$/,'');
+        setStatus('uploading…');
+        const res = await fetch(`${base}/voice_summarize`, { method: 'POST', body: fd });
+
+        setStatus(res.ok ? 'done' : 'error');
+        const data = await res.json().catch(() => ({}));
+        respEl.textContent = fmt(data);
+        startBtn.disabled = false; stopBtn.disabled = true; saveBtn.disabled = false;
+      } catch (e) {
+        setStatus('error');
+        respEl.textContent = fmt({ error: String(e) });
+        startBtn.disabled = false; stopBtn.disabled = true; saveBtn.disabled = true;
+      }
+    };
+
+    // (Optional demo) Save-to-EHR click sends the **last** response back to server
+    // You can wire this to /ehr/save or your own endpoint later.
+    saveBtn.onclick = async () => {
+      try {
+        const base = $('apiBase').value.replace(/\/+$/,'');
+        const payload = respEl.textContent ? JSON.parse(respEl.textContent) : {};
+        setStatus('saving…');
+        const res = await fetch(`${base}/ehr_mock_save`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        setStatus(res.ok ? 'saved' : 'error');
+      } catch (e) {
+        setStatus('error');
+        respEl.textContent = fmt({ error: String(e) });
+      }
+    };
+  </script>
+</body>
+</html>

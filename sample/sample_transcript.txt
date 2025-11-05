@@ -1,0 +1,5 @@
+Doctor: Good morning, Mr. Ahmed. What brings you in today?
+Patient: I've had a cough for about a week and a mild fever.
+Doctor: Any shortness of breath or chest pain?
+Patient: A little shortness of breath when climbing stairs. No chest pain.
+Doctor: Temperature is 38.1°C, pulse 96, SpO2 96%. Lungs with mild crackles at bases.

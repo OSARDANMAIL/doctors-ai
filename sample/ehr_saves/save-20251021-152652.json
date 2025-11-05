@@ -1,0 +1,21 @@
+{
+  "transcript": "And we are the English community and I will see how these things can be better used on, yeah, I'm sure. And we just, it's quite a thank you so much.",
+  "duration_sec": 20.629333,
+  "soap_note": {
+    "S": "",
+    "O": "",
+    "A": "",
+    "P": "",
+    "icd10_suggestions": [],
+    "cpt_suggestions": [
+      {
+        "code": "99213",
+        "label": "Office/outpatient visit, established patient (low)",
+        "matched": "default rule",
+        "confidence": 0.5
+      }
+    ],
+    "disclaimer": "This AI-generated note requires clinical verification. It may contain errors or omissions."
+  },
+  "model": "claude-3-5-sonnet-20240620"
+}

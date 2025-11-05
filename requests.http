@@ -1,0 +1,14 @@
+// Run with VSCode REST Client or copy the curl
+
+### Health
+GET http://127.0.0.1:8000/healthz
+
+### Summarize (replace YOUR_TEXT)
+POST http://127.0.0.1:8000/summarize
+Content-Type: application/json
+
+{
+  "transcript": "Patient reports cough for 7 days with mild fever. On exam: temp 38C, crackles.",
+  "specialty": "general practice",
+  "language": "en"
+}

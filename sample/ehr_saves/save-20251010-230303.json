@@ -1,0 +1,21 @@
+{
+  "transcript": "He thought so, I can't breathe, man, I don't know what's wrong with him.",
+  "duration_sec": 6.442667,
+  "soap_note": {
+    "S": "Patient reports difficulty breathing.",
+    "O": "",
+    "A": "Dyspnea, etiology unclear",
+    "P": "Further evaluation needed to determine cause of dyspnea",
+    "icd10_suggestions": [],
+    "cpt_suggestions": [
+      {
+        "code": "99213",
+        "label": "Office/outpatient visit, established patient (low)",
+        "matched": "default rule",
+        "confidence": 0.5
+      }
+    ],
+    "disclaimer": "This AI-generated note requires clinical verification for accuracy and completeness."
+  },
+  "model": "claude-3-5-sonnet-20240620"
+}

@@ -1,0 +1,21 @@
+{
+  "transcript": "It was really exhausting. Okay. So, maybe I was talking like this. I was so shocked. I was like, I was just a bad old boy. I was just a bad old boy.",
+  "duration_sec": 16.213333,
+  "soap_note": {
+    "S": "",
+    "O": "",
+    "A": "Could not generate summary. Error: Invalid control character at: line 4 column 72 (char 180)",
+    "P": "",
+    "icd10_suggestions": [],
+    "cpt_suggestions": [
+      {
+        "code": "99213",
+        "label": "Office/outpatient visit, established patient (low)",
+        "matched": "default rule",
+        "confidence": 0.5
+      }
+    ],
+    "disclaimer": "AI generation failed. Please try again."
+  },
+  "model": "claude-3-5-sonnet-20240620"
+}
